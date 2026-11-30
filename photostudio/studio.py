@@ -4,11 +4,12 @@ from photostudio.orders.notification import Notification
 from photostudio.employees.receptionist import Receptionist
 from datetime import date
 from photostudio.employees.administrator import Administrator
-from photostudio.storage import saveData, loadData
+from photostudio.storage import DATA_FILE, saveData, loadData
 
 
 class Studio:
-    def __init__(self):
+    def __init__(self, filePath=None):
+        self._filePath = DATA_FILE if filePath is None else filePath
         # Спільні дані для всіх працівників
         self.storage = {
             "employees": [],
@@ -433,10 +434,10 @@ class Studio:
         raise ValueError("Неправильний логін або пароль.")
 
     def save(self):
-        saveData(self.storage, self.materialNorms)
+        saveData(self.storage, self.materialNorms, self._filePath)
 
     def load(self):
-        result = loadData()
+        result = loadData(self._filePath)
 
         if result is not None:
             self.storage, self.materialNorms = result

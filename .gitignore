@@ -8,3 +8,8 @@ __pycache__/
 *.pyc
 /TestResults/
 /run_tests.py
+/data/studio_data.sqlite3
+/data/studio_data.sqlite3-journal
+/data/studio_data.sqlite3-wal
+/data/studio_data.sqlite3-shm
+/data/studio_data.sqlite3.migration-*.tmp*

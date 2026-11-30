@@ -1,4 +1,3 @@
-import importlib
 import runpy
 from datetime import datetime
 from decimal import Decimal
@@ -11,13 +10,13 @@ from photostudio.employees.receptionist import Receptionist
 from photostudio.inventory.photo_material import PhotoMaterial
 from photostudio.orders.order import OrderStatus
 from photostudio.orders.service import Service
-from photostudio.storage import loadData, saveData
+import photostudio.studio as studio_module
 from photostudio.studio import Studio
 
 
 @pytest.fixture
-def smoke_studio():
-    studio = Studio()
+def smoke_studio(tmp_path):
+    studio = Studio(tmp_path / "smoke_studio_data.sqlite3")
     studio.addEmployee(
         Receptionist(1, "Тестовий приймальник", "reception", "1234", "0501111111", studio.storage)
     )
@@ -28,20 +27,17 @@ def smoke_studio():
     return studio
 
 
-def test_application_startup(monkeypatch, capsys):
-    def load_startup_data(studio):
-        studio.addEmployee(
-            Receptionist(1, "Тестовий приймальник", "reception", "1234", "0501111111", studio.storage)
-        )
-
-    monkeypatch.setattr(Studio, "load", load_startup_data)
-    monkeypatch.setattr(Studio, "save", lambda self: None)
+def test_application_startup(tmp_path, monkeypatch, capsys):
+    database = tmp_path / "studio_data.sqlite3"
+    monkeypatch.setattr(studio_module, "DATA_FILE", database)
     monkeypatch.setattr("builtins.input", lambda prompt: "0")
 
     main_path = Path(__file__).resolve().parents[1] / "main.py"
     runpy.run_path(str(main_path), run_name="__main__")
 
     assert "Дані збережено. До побачення!" in capsys.readouterr().out
+    assert database.is_file()
+    Studio(database).load()
 
 
 def test_studio_initialization(smoke_studio):
@@ -75,7 +71,7 @@ def test_create_order_smoke(smoke_studio):
     assert smoke_studio.storage["orders"] == [order]
 
 
-def test_save_load_smoke(smoke_studio, tmp_path, monkeypatch):
+def test_save_load_smoke(smoke_studio, tmp_path):
     order = smoke_studio.createOrder(
         1,
         1,
@@ -83,24 +79,12 @@ def test_save_load_smoke(smoke_studio, tmp_path, monkeypatch):
         3,
         datetime(2030, 1, 1, 12),
     )
-    data_file = tmp_path / "smoke_studio_data.json"
-    studio_module = importlib.import_module("photostudio.studio")
-
-    monkeypatch.setattr(
-        studio_module,
-        "saveData",
-        lambda storage, norms: saveData(storage, norms, data_file),
-    )
-    monkeypatch.setattr(
-        studio_module,
-        "loadData",
-        lambda: loadData(data_file),
-    )
+    data_file = tmp_path / "smoke_studio_data.sqlite3"
 
     smoke_studio.save()
     assert data_file.exists()
 
-    restored = Studio()
+    restored = Studio(data_file)
     restored.load()
 
     restored_order = restored.getOrder(order.orderId)

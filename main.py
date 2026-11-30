@@ -4,6 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from uuid import uuid4
 
+from photostudio.storage import SaveError
 from photostudio.studio import Studio
 from photostudio.employees.receptionist import Receptionist
 from photostudio.employees.photographer import Photographer
@@ -244,11 +245,7 @@ def register_client(studio):
     client_id = next_numeric_id(studio.storage['clients'], 'clientId')
     client = Client(client_id, read_text('Ім’я: '), read_text('Прізвище: '), read_text('Телефон: '))
     studio.addClient(client)
-    try:
-        studio.save()
-    except OSError:
-        studio.storage['clients'].remove(client)
-        raise
+    studio.save()
     print(f'Клієнта зареєстровано. ID: {client_id}')
 
 
@@ -289,8 +286,9 @@ def receive_payment(studio, employee):
         amount=read_decimal('Сума платежу: '),
         paymentMethod=read_text('Спосіб оплати (г/к): '),
     )
-    if result_message(result, 'Оплату прийнято.'):
+    if result:
         save(studio)
+    result_message(result, 'Оплату прийнято.')
 
 
 def issue_order(studio, employee):
@@ -298,8 +296,9 @@ def issue_order(studio, employee):
     if not studio.storage['orders']:
         return
     result = studio.issueOrder(employee_id(employee), read_text('Номер замовлення: '))
-    if result_message(result, 'Замовлення видано.'):
+    if result:
         save(studio)
+    result_message(result, 'Замовлення видано.')
 
 
 def receptionist_menu(studio, employee):
@@ -356,8 +355,9 @@ def register_usage(studio, employee):
         quantity=quantity,
         operationId=operation_id,
     )
-    if result_message(result, 'Витрату матеріалу зареєстровано.'):
+    if result:
         save(studio)
+    result_message(result, 'Витрату матеріалу зареєстровано.')
 
 
 def complete_order(studio, employee):
@@ -365,8 +365,9 @@ def complete_order(studio, employee):
     if not studio.storage['orders']:
         return
     result = studio.completeOrder(employee_id(employee), read_text('Номер замовлення: '))
-    if result_message(result, 'Замовлення готове, сповіщення сформовано.'):
+    if result:
         save(studio)
+    result_message(result, 'Замовлення готове, сповіщення сформовано.')
 
 
 def photographer_menu(studio, employee):
@@ -458,8 +459,9 @@ def replenish_material(studio, employee):
     mid = read_int('ID матеріалу: ')
     quantity = read_decimal('Кількість поповнення: ')
     result = studio.replenishMaterial(employee_id(employee), mid, quantity)
-    if result_message(result, 'Матеріал поповнено.'):
+    if result:
         save(studio)
+    result_message(result, 'Матеріал поповнено.')
 
 
 def daily_report(studio, employee):
@@ -525,6 +527,8 @@ def menu_loop(title, options, actions):
             action()
         except BackToMenu:
             continue
+        except SaveError:
+            raise
         except (ValueError, TypeError, AttributeError, KeyError, RuntimeError, OSError) as exc:
             print(f'Помилка: {exc}')
 
@@ -622,6 +626,15 @@ def main():
                 print('Некоректний вибір.')
         except BackToMenu:
             continue
+        except SaveError as exc:
+            print(f'Помилка: {exc}')
+            studio = Studio()
+            try:
+                studio.load()
+            except (RuntimeError, OSError, ValueError) as load_error:
+                print(f'Помилка відновлення даних: {load_error}')
+                return
+            print('Відновлено останній збережений стан.')
         except (ValueError, TypeError, AttributeError, KeyError, RuntimeError, OSError) as exc:
             print(f'Помилка: {exc}')
 

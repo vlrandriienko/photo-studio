@@ -34,6 +34,28 @@ photo-studio/
         test_load_stress.py       # Віталіна
         test_paths.py             # Юля
     main.py                       # Лєра
+    data/
+        studio_data.json          # вихідні дані для одноразового імпорту
+        studio_data.sqlite3       # локальна база SQLite
     requirements.txt
     README.md
     .gitignore
+
+## Запуск програми
+
+Проєкт використовує Python 3.11.9 і SQLite 3.45.1 через стандартний модуль `sqlite3`.
+
+```sh
+python main.py
+```
+
+Програма зберігає дані в `data/studio_data.sqlite3`. Під час першого запуску вона автоматично створює базу та імпортує `data/studio_data.json`, якщо робочої бази ще немає. Початковий JSON залишається вихідною копією. Якщо обидва файли відсутні, програма починає з порожнього стану й створює базу під час першого збереження.
+
+Відкрийте `data/studio_data.sqlite3` у DB Browser for SQLite через **Open Database**. Вкладка **Database Structure** показує таблиці й ключі, **Browse Data** дає змогу переглядати дані, а **Execute SQL** — виконувати запити. Запускайте один екземпляр консолі. Під час його роботи переглядайте базу в DB Browser, а для редагування спочатку закрийте консоль.
+
+## Запуск тестів
+
+```sh
+python -m pip install -r requirements.txt
+python -m pytest -q
+```
