@@ -42,8 +42,8 @@
     },
     {
       "employeeId": 6,
-      "role": "Photographer",
-      "fullName": "Коваленко Анна Володимирівна",
+      "role": "Administrator",
+      "fullName": "Коваленко Анна",
       "login": "admin2",
       "password": "1234",
       "phone": "+380677894512"
