@@ -83,9 +83,16 @@ def test_client_menu_uses_id_and_shows_only_own_data(studio, tmp_path, monkeypat
         '2', '1', '1', '0',                  # Сповіщення та повернення в меню клієнта
         '2', '9', '2', '0', '0',             # Статус, список замовлень, меню клієнта
         '0',                                 # Повернення до головного меню
+        '2', '3', '2', '0', '0',             # Клієнт без замовлень
         '0',
     ])
-    monkeypatch.setattr('builtins.input', lambda prompt: next(answers))
+
+    def enter_answer(prompt):
+        answer = next(answers)
+        print(f'{prompt}{answer}')
+        return answer
+
+    monkeypatch.setattr('builtins.input', enter_answer)
 
     main.main()
 
@@ -93,10 +100,13 @@ def test_client_menu_uses_id_and_shows_only_own_data(studio, tmp_path, monkeypat
     assert '1. Вхід працівника' in output
     assert '2. Вхід клієнта' in output
     assert output.count('Клієнта не знайдено.') == 1
-    assert output.count('========== КЛІЄНТ ==========') == 3
+    assert output.count('========== КЛІЄНТ ==========') == 5
     assert output.count('Ваші замовлення:') == 3
     assert f'1. {first.orderId} |' in output
     assert f'2. {second.orderId} |' in output
+    assert '0. Повернутися назад\nНомер у списку: ' in output
+    assert '0. Повернутися назад\nПароль: ' in output
+    assert 'У вас ще немає замовлень.\n0. Повернутися назад\n' in output
     assert 'Оберіть замовлення зі списку.' in output
     assert f'Статус замовлення {second.orderId}: {OrderStatus.ready.value}' in output
     assert f'Статус замовлення {first.orderId}:' not in output

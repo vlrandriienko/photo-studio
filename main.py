@@ -38,7 +38,7 @@ def call(obj, *method_names):
 
 def read_text(prompt, *, back=True, strip=True):
     if back:
-        prompt = f'(0 — назад) {prompt}'
+        print('0. Повернутися назад')
     while True:
         value = input(prompt)
         if strip:
