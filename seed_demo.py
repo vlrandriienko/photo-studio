@@ -6,6 +6,7 @@ from contextlib import ExitStack
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from unittest.mock import patch
+from uuid import NAMESPACE_URL, uuid5
 
 from photostudio.employees.client import Client
 from photostudio.orders.order import OrderStatus
@@ -14,10 +15,10 @@ from photostudio.studio import Studio
 
 
 CLIENTS = (
-    (7, "Олена", "Демо", "000-000-0007"),
-    (8, "Марко", "Демо", "000-000-0008"),
-    (9, "Ірина", "Демо", "000-000-0009"),
-    (10, "Тарас", "Демо", "000-000-0010"),
+    (7, "Олена", "Лисенко", "+380682395714"),
+    (8, "Марко", "Дорошенко", "+380951746283"),
+    (9, "Ірина", "Савчук", "+380731628594"),
+    (10, "Тарас", "Гнатюк", "+380664305879"),
 )
 
 # Дні тому, клієнт, послуга, кількість, терміновість, результат.
@@ -58,6 +59,10 @@ def require(result, orderId, action):
         raise ValueError(f"Замовлення {orderId}. Не вдалося виконати дію «{action}».")
 
 
+def usageOperationId(orderId, position):
+    return uuid5(NAMESPACE_URL, f"urn:photo-studio:stock-usage:{orderId}:{position}").hex
+
+
 def addOrders(studio, today):
     acceptors = (2, 3)
     photographers = (4, 5, 6)
@@ -93,7 +98,7 @@ def addOrders(studio, today):
                 requirements = [(material, required / 2)]
             for position, (material, used) in enumerate(requirements, start=1):
                 DemoDateTime.current += timedelta(minutes=10)
-                operationId = f"demo-extension-{order.orderId}-{position}"
+                operationId = usageOperationId(order.orderId, position)
                 require(
                     studio.registerMaterialUsage(photographer, order.orderId, material.materialId, used, operationId),
                     order.orderId,
@@ -125,7 +130,7 @@ def main():
         original = json.loads(DATA_FILE.with_suffix(".json").read_text(encoding="utf-8"))
         if args.database.exists():
             studio.load()
-            if "demo-extension-ORD011-1" in studio.storage["usageOperations"]:
+            if usageOperationId("ORD011", 1) in studio.storage["usageOperations"]:
                 print("Демонстраційні дані вже додано.")
                 return
             if serializeData(studio.storage, studio.materialNorms) != original:

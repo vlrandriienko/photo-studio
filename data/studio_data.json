@@ -3,10 +3,10 @@
     {
       "employeeId": 1,
       "role": "Administrator",
-      "fullName": "Олена Петренко0",
+      "fullName": "Олена Петренко",
       "login": "admin",
       "password": "1234",
-      "phone": "+380671111111"
+      "phone": "+380673846205"
     },
     {
       "employeeId": 2,
@@ -14,7 +14,7 @@
       "fullName": "Олександр Іваненко",
       "login": "reception1",
       "password": "1234",
-      "phone": "+380672222222"
+      "phone": "+380502759184"
     },
     {
       "employeeId": 3,
@@ -22,7 +22,7 @@
       "fullName": "Ірина Шевченко",
       "login": "reception2",
       "password": "1234",
-      "phone": "+380673333333"
+      "phone": "+380936407521"
     },
     {
       "employeeId": 4,
@@ -30,7 +30,7 @@
       "fullName": "Марія Коваль",
       "login": "photographer",
       "password": "1234",
-      "phone": "+380674444444"
+      "phone": "+380994851736"
     },
     {
       "employeeId": 5,
@@ -38,7 +38,7 @@
       "fullName": "Дмитро Бондар",
       "login": "photographer2",
       "password": "1234",
-      "phone": "+380675555555"
+      "phone": "+380634268159"
     },
     {
       "employeeId": 6,
@@ -54,31 +54,31 @@
       "clientId": 1,
       "firstName": "Олена",
       "lastName": "Петренко",
-      "phone": "+380501234567"
+      "phone": "+380508362941"
     },
     {
       "clientId": 2,
       "firstName": "Андрій",
       "lastName": "Коваленко",
-      "phone": "+380671234568"
+      "phone": "+380674952813"
     },
     {
       "clientId": 3,
       "firstName": "Марія",
       "lastName": "Шевченко",
-      "phone": "+380931234569"
+      "phone": "+380937508246"
     },
     {
       "clientId": 4,
       "firstName": "Іван",
       "lastName": "Бондаренко",
-      "phone": "+380991234570"
+      "phone": "+380996204857"
     },
     {
       "clientId": 5,
       "firstName": "Софія",
       "lastName": "Мельник",
-      "phone": "+380631234571"
+      "phone": "+380635194728"
     },
     {
       "clientId": 6,
@@ -275,7 +275,7 @@
       "isUrgent": false,
       "status": "Прийнято",
       "createdAt": "2026-11-26T21:34:54.157535",
-      "desiredDeadline": "2020-12-01T12:30:00",
+      "desiredDeadline": "2026-11-28T17:30:00",
       "completedAt": null,
       "unitPrice": "100.00",
       "basePrice": "400.00",
@@ -352,7 +352,7 @@
       "orderId": "ORD009",
       "amount": "500.00",
       "paymentDate": "2026-11-26T22:17:03.461780",
-      "paymentMethod": "г",
+      "paymentMethod": "готівка",
       "isConfirmed": true
     }
   ],
@@ -550,27 +550,27 @@
     ]
   },
   "usageOperations": {
-    "demo-op-001": {
+    "5b0ca495741041339ef2d9c1523a28fb": {
       "orderId": "ORD003",
       "materialId": 1,
       "quantity": "2"
     },
-    "demo-op-002": {
+    "7e28e82c52f84dc1845aedcf2aed052a": {
       "orderId": "ORD003",
       "materialId": 3,
       "quantity": "0.02"
     },
-    "demo-op-003": {
+    "8533cc03cc9e46a3836609147152b1d2": {
       "orderId": "ORD004",
       "materialId": 1,
       "quantity": "2"
     },
-    "demo-op-004": {
+    "8c7b81823e464453bed003949c8609ce": {
       "orderId": "ORD004",
       "materialId": 4,
       "quantity": "0.4"
     },
-    "demo-op-005": {
+    "93de79666b394a4188ed102ab25dbb83": {
       "orderId": "ORD005",
       "materialId": 2,
       "quantity": "1"
