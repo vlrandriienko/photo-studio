@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from getpass import getpass
 from uuid import uuid4
 
 from photostudio.studio import Studio
@@ -228,12 +229,49 @@ def add_employee(studio, *, initial=False):
 
 # -------------------- ПРИЙМАЛЬНИК --------------------
 
+def read_new_client_password():
+    while True:
+        password = getpass('Пароль клієнта (мін. 4 символи): ')
+        if len(password) >= 4 and password.strip():
+            return password
+        print('Пароль має містити щонайменше 4 символи та не може складатися лише з пробілів.')
+
+
 def register_client(studio):
     client_id = next_numeric_id(studio.storage['clients'], 'clientId')
     client = Client(client_id, read_text('Ім’я: '), read_text('Прізвище: '), read_text('Телефон: '))
+    client.setPassword(read_new_client_password())
     studio.addClient(client)
-    save(studio)
+    try:
+        studio.save()
+    except OSError:
+        studio.storage['clients'].remove(client)
+        raise
     print(f'Клієнта зареєстровано. ID: {client_id}')
+
+
+def setup_client_password(studio):
+    clients = [client for client in studio.storage['clients'] if client.getPasswordHash() is None]
+    if not clients:
+        print('Усі зареєстровані клієнти вже мають паролі.')
+        return
+    print('Клієнти без пароля:')
+    for client in clients:
+        print(f'{client.clientId}: {client.firstName} {client.lastName}')
+    client_id = read_int('ID клієнта (0 — назад): ', minimum=0)
+    if client_id == 0:
+        return
+    client = studio.getClient(client_id)
+    if client not in clients:
+        print('Оберіть клієнта зі списку.')
+        return
+    client.setPassword(read_new_client_password())
+    try:
+        studio.save()
+    except OSError:
+        client.setPassword(None)
+        raise
+    print('Пароль клієнта збережено.')
 
 
 def create_order(studio, employee):
@@ -295,12 +333,14 @@ def receptionist_menu(studio, employee):
         '5': lambda: receive_payment(studio, employee),
         '6': lambda: issue_order(studio, employee),
         '7': lambda: show_notifications(studio),
+        '8': lambda: setup_client_password(studio),
     }
     menu_loop('ПРИЙМАЛЬНИК', [
         ('1', 'Зареєструвати клієнта'), ('2', 'Переглянути клієнтів'),
         ('3', 'Створити замовлення'), ('4', 'Переглянути замовлення'),
         ('5', 'Прийняти оплату'), ('6', 'Видати замовлення'),
         ('7', 'Переглянути сповіщення'),
+        ('8', 'Встановити пароль клієнту без пароля'),
     ], actions)
 
 
@@ -502,6 +542,10 @@ def menu_loop(title, options, actions):
 
 def login_menu(studio):
     print('\n=== ВХІД ПРАЦІВНИКА ===')
+    if not studio.storage['employees']:
+        print('У системі немає працівників.')
+        add_employee(studio, initial=True)
+        return
     login = read_text('Логін: ')
     password = input('Пароль: ')
     try:
@@ -520,6 +564,46 @@ def login_menu(studio):
         print('Для цієї ролі немає меню.')
 
 
+def show_client_order_status(client):
+    orders = client.getOrders()
+    if not orders:
+        print('У вас ще немає замовлень.')
+        return
+
+    print('Ваші замовлення:')
+    for number, order in enumerate(orders, start=1):
+        print(f'{number}. {order.orderId} | {order.service.name}')
+
+    while True:
+        choice = read_int('Номер у списку (0 — назад): ', minimum=0)
+        if choice == 0:
+            return
+        if choice <= len(orders):
+            order = orders[choice - 1]
+            print(f'Статус замовлення {order.orderId}: {as_status(order)}')
+            return
+        print('Оберіть замовлення зі списку.')
+
+
+def client_login_menu(studio):
+    print('\n=== ВХІД КЛІЄНТА ===')
+    client_id = read_int('ID клієнта: ')
+    password = getpass('Пароль: ')
+    client = studio.getClient(client_id)
+    if client is None or not client.verifyPassword(password):
+        print('Неправильний ID або пароль. Якщо ви ще не маєте пароля, зверніться до приймальника.')
+        return
+
+    print(f'Вітаємо, {client.firstName}!')
+    menu_loop('КЛІЄНТ', [
+        ('1', 'Переглянути сповіщення'),
+        ('2', 'Переглянути статус замовлення'),
+    ], {
+        '1': lambda: show_notifications(studio, client.clientId),
+        '2': lambda: show_client_order_status(client),
+    })
+
+
 def main():
     studio = Studio()
     try:
@@ -529,44 +613,17 @@ def main():
         print('Програму зупинено, щоб не перезаписати наявні дані.')
         return
 
-    # Новий проєкт: створення першого адміністратора.
-    if not studio.storage['employees']:
-        print('У системі немає працівників.')
-        try:
-            add_employee(studio, initial=True)
-        except (ValueError, TypeError, AttributeError, OSError, RuntimeError) as exc:
-            print(f'Не вдалося створити адміністратора: {exc}')
-            return
-
     while True:
         print('\n========== ФОТОСТУДІЯ ==========')
         print('1. Вхід працівника')
-        print('2. Перевірити статус замовлення')
-        print('3. Переглянути сповіщення клієнта')
+        print('2. Вхід клієнта')
         print('0. Завершити програму')
         choice = read_text('Ваш вибір: ')
         try:
             if choice == '1':
                 login_menu(studio)
             elif choice == '2':
-                oid = read_text('Номер замовлення: ')
-                order = studio.getOrder(oid)
-                if order is None:
-                    print('Замовлення не знайдено.')
-                else:
-                    cid = read_int('ID клієнта для підтвердження: ')
-                    if field(order, 'clientId', 'client_id') != cid:
-                        print('Замовлення не належить цьому клієнту.')
-                    else:
-                        show_orders(studio, [order])
-            elif choice == '3':
-                cid = read_int('ID клієнта: ')
-                # Для навчального застосунку повідомлення доступні за ID.
-                # У реальному застосунку потрібна автентифікація клієнтів.
-                if studio.getClient(cid) is None:
-                    print('Клієнта не знайдено.')
-                else:
-                    show_notifications(studio, cid)
+                client_login_menu(studio)
             elif choice == '0':
                 studio.save()
                 print('Дані збережено. До побачення!')
