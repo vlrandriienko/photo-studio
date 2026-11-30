@@ -50,10 +50,10 @@ def read_text(prompt, *, back=True, strip=True):
         print("Значення не може бути порожнім.")
 
 
-def read_int(prompt, *, minimum=1):
+def read_int(prompt, *, minimum=1, back=True):
     while True:
         try:
-            value = int(read_text(prompt))
+            value = int(read_text(prompt, back=back))
             if value >= minimum:
                 return value
         except ValueError:
@@ -575,7 +575,10 @@ def show_client_order_status(client):
 
 def client_login_menu(studio):
     print('\n=== ВХІД КЛІЄНТА ===')
-    client_id = read_int('ID клієнта: ')
+    print('0. Повернутися до головного меню')
+    client_id = read_int('ID клієнта: ', minimum=0, back=False)
+    if client_id == 0:
+        return
     client = studio.getClient(client_id)
     if client is None:
         print('Клієнта не знайдено.')
