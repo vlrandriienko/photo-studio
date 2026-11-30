@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from getpass import getpass
 from uuid import uuid4
 
 from photostudio.studio import Studio
@@ -15,6 +14,10 @@ from photostudio.inventory.photo_material import PhotoMaterial
 
 
 # -------------------- ДОПОМІЖНІ ФУНКЦІЇ --------------------
+
+class BackToMenu(Exception):
+    pass
+
 
 def field(obj, *names, default=None):
     for name in names:
@@ -33,10 +36,16 @@ def call(obj, *method_names):
     raise AttributeError(f"Не знайдено метод: {', '.join(method_names)}")
 
 
-def read_text(prompt, *, allow_empty=False):
+def read_text(prompt, *, back=True, strip=True):
+    if back:
+        prompt = f'(0 — назад) {prompt}'
     while True:
-        value = input(prompt).strip()
-        if value or allow_empty:
+        value = input(prompt)
+        if strip:
+            value = value.strip()
+        if back and value == '0':
+            raise BackToMenu
+        if value:
             return value
         print("Значення не може бути порожнім.")
 
@@ -53,6 +62,8 @@ def read_int(prompt, *, minimum=1):
 
 
 def read_decimal(prompt, *, minimum=Decimal('0'), strictly_positive=True):
+    if minimum == 0 and not strictly_positive:
+        prompt = f'Для нульового значення введіть 0.0. {prompt}'
     while True:
         try:
             raw = read_text(prompt).replace(',', '.')
@@ -210,7 +221,7 @@ def add_employee(studio, *, initial=False):
             print('Такий логін уже існує.')
             return
     while True:
-        password = input('Пароль (мін. 4 символи): ')
+        password = read_text('Пароль (мін. 4 символи): ', strip=False)
         if len(password) >= 4:
             break
         print('Пароль занадто короткий.')
@@ -229,18 +240,9 @@ def add_employee(studio, *, initial=False):
 
 # -------------------- ПРИЙМАЛЬНИК --------------------
 
-def read_new_client_password():
-    while True:
-        password = getpass('Пароль клієнта (мін. 4 символи): ')
-        if len(password) >= 4 and password.strip():
-            return password
-        print('Пароль має містити щонайменше 4 символи та не може складатися лише з пробілів.')
-
-
 def register_client(studio):
     client_id = next_numeric_id(studio.storage['clients'], 'clientId')
     client = Client(client_id, read_text('Ім’я: '), read_text('Прізвище: '), read_text('Телефон: '))
-    client.setPassword(read_new_client_password())
     studio.addClient(client)
     try:
         studio.save()
@@ -248,30 +250,6 @@ def register_client(studio):
         studio.storage['clients'].remove(client)
         raise
     print(f'Клієнта зареєстровано. ID: {client_id}')
-
-
-def setup_client_password(studio):
-    clients = [client for client in studio.storage['clients'] if client.getPasswordHash() is None]
-    if not clients:
-        print('Усі зареєстровані клієнти вже мають паролі.')
-        return
-    print('Клієнти без пароля:')
-    for client in clients:
-        print(f'{client.clientId}: {client.firstName} {client.lastName}')
-    client_id = read_int('ID клієнта (0 — назад): ', minimum=0)
-    if client_id == 0:
-        return
-    client = studio.getClient(client_id)
-    if client not in clients:
-        print('Оберіть клієнта зі списку.')
-        return
-    client.setPassword(read_new_client_password())
-    try:
-        studio.save()
-    except OSError:
-        client.setPassword(None)
-        raise
-    print('Пароль клієнта збережено.')
 
 
 def create_order(studio, employee):
@@ -327,20 +305,18 @@ def issue_order(studio, employee):
 def receptionist_menu(studio, employee):
     actions = {
         '1': lambda: register_client(studio),
-        '2': lambda: show_clients(studio),
+        '2': lambda: view_with_back(show_clients, studio),
         '3': lambda: create_order(studio, employee),
-        '4': lambda: show_orders(studio),
+        '4': lambda: view_with_back(show_orders, studio),
         '5': lambda: receive_payment(studio, employee),
         '6': lambda: issue_order(studio, employee),
-        '7': lambda: show_notifications(studio),
-        '8': lambda: setup_client_password(studio),
+        '7': lambda: view_with_back(show_notifications, studio),
     }
     menu_loop('ПРИЙМАЛЬНИК', [
         ('1', 'Зареєструвати клієнта'), ('2', 'Переглянути клієнтів'),
         ('3', 'Створити замовлення'), ('4', 'Переглянути замовлення'),
         ('5', 'Прийняти оплату'), ('6', 'Видати замовлення'),
         ('7', 'Переглянути сповіщення'),
-        ('8', 'Встановити пароль клієнту без пароля'),
     ], actions)
 
 
@@ -395,7 +371,7 @@ def complete_order(studio, employee):
 
 def photographer_menu(studio, employee):
     actions = {
-        '1': lambda: view_queue(studio, employee),
+        '1': lambda: view_with_back(view_queue, studio, employee),
         '2': lambda: start_order(studio, employee),
         '3': lambda: register_usage(studio, employee),
         '4': lambda: complete_order(studio, employee),
@@ -499,16 +475,16 @@ def show_employees(studio):
 
 def administrator_menu(studio, employee):
     actions = {
-        '1': lambda: show_materials(studio),
+        '1': lambda: view_with_back(show_materials, studio),
         '2': lambda: add_material(studio),
         '3': lambda: replenish_material(studio, employee),
-        '4': lambda: show_services(studio),
+        '4': lambda: view_with_back(show_services, studio),
         '5': lambda: add_service(studio),
         '6': lambda: set_norm(studio),
-        '7': lambda: show_norms(studio),
-        '8': lambda: daily_report(studio, employee),
+        '7': lambda: view_with_back(show_norms, studio),
+        '8': lambda: view_with_back(daily_report, studio, employee),
         '9': lambda: add_employee(studio),
-        '10': lambda: show_employees(studio),
+        '10': lambda: view_with_back(show_employees, studio),
     }
     menu_loop('АДМІНІСТРАТОР', [
         ('1', 'Переглянути матеріали'), ('2', 'Додати матеріал'),
@@ -521,13 +497,24 @@ def administrator_menu(studio, employee):
 
 # -------------------- МЕНЮ І ЗАПУСК --------------------
 
+def wait_to_go_back():
+    print('0. Повернутися назад')
+    while read_text('Ваш вибір: ', back=False) != '0':
+        print('Введіть 0, щоб повернутися назад.')
+
+
+def view_with_back(view, *args):
+    view(*args)
+    wait_to_go_back()
+
+
 def menu_loop(title, options, actions):
     while True:
         print(f'\n========== {title} ==========')
         for key, label in options:
             print(f'{key}. {label}')
-        print('0. Вийти з облікового запису')
-        choice = read_text('Ваш вибір: ')
+        print('0. Повернутися до головного меню')
+        choice = read_text('Ваш вибір: ', back=False)
         if choice == '0':
             return
         action = actions.get(choice)
@@ -536,6 +523,8 @@ def menu_loop(title, options, actions):
             continue
         try:
             action()
+        except BackToMenu:
+            continue
         except (ValueError, TypeError, AttributeError, KeyError, RuntimeError, OSError) as exc:
             print(f'Помилка: {exc}')
 
@@ -547,7 +536,7 @@ def login_menu(studio):
         add_employee(studio, initial=True)
         return
     login = read_text('Логін: ')
-    password = input('Пароль: ')
+    password = read_text('Пароль: ', strip=False)
     try:
         employee = studio.login(login, password)
     except (ValueError, AttributeError) as exc:
@@ -568,30 +557,28 @@ def show_client_order_status(client):
     orders = client.getOrders()
     if not orders:
         print('У вас ще немає замовлень.')
+        wait_to_go_back()
         return
 
-    print('Ваші замовлення:')
-    for number, order in enumerate(orders, start=1):
-        print(f'{number}. {order.orderId} | {order.service.name}')
-
     while True:
-        choice = read_int('Номер у списку (0 — назад): ', minimum=0)
-        if choice == 0:
-            return
-        if choice <= len(orders):
-            order = orders[choice - 1]
-            print(f'Статус замовлення {order.orderId}: {as_status(order)}')
-            return
-        print('Оберіть замовлення зі списку.')
+        print('Ваші замовлення:')
+        for number, order in enumerate(orders, start=1):
+            print(f'{number}. {order.orderId} | {order.service.name}')
+        choice = read_int('Номер у списку: ')
+        if choice > len(orders):
+            print('Оберіть замовлення зі списку.')
+            continue
+        order = orders[choice - 1]
+        print(f'Статус замовлення {order.orderId}: {as_status(order)}')
+        wait_to_go_back()
 
 
 def client_login_menu(studio):
     print('\n=== ВХІД КЛІЄНТА ===')
     client_id = read_int('ID клієнта: ')
-    password = getpass('Пароль: ')
     client = studio.getClient(client_id)
-    if client is None or not client.verifyPassword(password):
-        print('Неправильний ID або пароль. Якщо ви ще не маєте пароля, зверніться до приймальника.')
+    if client is None:
+        print('Клієнта не знайдено.')
         return
 
     print(f'Вітаємо, {client.firstName}!')
@@ -599,7 +586,7 @@ def client_login_menu(studio):
         ('1', 'Переглянути сповіщення'),
         ('2', 'Переглянути статус замовлення'),
     ], {
-        '1': lambda: show_notifications(studio, client.clientId),
+        '1': lambda: view_with_back(show_notifications, studio, client.clientId),
         '2': lambda: show_client_order_status(client),
     })
 
@@ -618,7 +605,7 @@ def main():
         print('1. Вхід працівника')
         print('2. Вхід клієнта')
         print('0. Завершити програму')
-        choice = read_text('Ваш вибір: ')
+        choice = read_text('Ваш вибір: ', back=False)
         try:
             if choice == '1':
                 login_menu(studio)
@@ -630,6 +617,8 @@ def main():
                 break
             else:
                 print('Некоректний вибір.')
+        except BackToMenu:
+            continue
         except (ValueError, TypeError, AttributeError, KeyError, RuntimeError, OSError) as exc:
             print(f'Помилка: {exc}')
 

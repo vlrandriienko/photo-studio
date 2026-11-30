@@ -57,7 +57,7 @@ def start_and_finish_order(studio, order, operation_prefix="integration"):
     return order
 
 
-def test_client_menu_requires_password_and_shows_only_own_data(studio, tmp_path, monkeypatch, capsys):
+def test_client_menu_uses_id_and_shows_only_own_data(studio, tmp_path, monkeypatch, capsys):
     first = create_test_order(studio)
     second = create_test_order(studio)
     foreign = create_test_order(studio, client_id=2)
@@ -65,33 +65,36 @@ def test_client_menu_requires_password_and_shows_only_own_data(studio, tmp_path,
     start_and_finish_order(studio, foreign, "client-foreign")
 
     data_file = tmp_path / "studio_data.json"
-    legacy_data = serializeData(studio.storage, studio.materialNorms)
-    for record in legacy_data['clients']:
-        del record['passwordHash']
-    data_file.write_text(json.dumps(legacy_data), encoding='utf-8')
+    data_with_password = serializeData(studio.storage, studio.materialNorms)
+    data_with_password['clients'][0]['passwordHash'] = 'old-hash'
+    data_file.write_text(json.dumps(data_with_password), encoding='utf-8')
     studio_module = importlib.import_module('photostudio.studio')
     monkeypatch.setattr(studio_module, 'loadData', lambda: loadData(data_file))
     monkeypatch.setattr(studio_module, 'saveData', lambda storage, norms: saveData(storage, norms, data_file))
 
     answers = iter([
-        '2', '1',                            # Клієнт без пароля
-        '1', 'reception', '1234', '8', '1',  # Встановлення пароля приймальником
-        '1', 'Іван', 'Бондар', '0501112233', '0',
-        '2', '1',                            # Неправильний пароль
-        '2', '1', '1', '2', '9', '2', '0',   # Сповіщення та вибір другого замовлення
+        '2', '0',                            # Назад із введення ID
+        '2', '99',                           # Невідомий клієнт
+        '1', 'reception', '0',               # Назад із введення пароля працівника
+        '1', 'reception', '1234',
+        '1', 'Скасований', '0',              # Скасування реєстрації
+        '1', 'Іван', 'Бондар', '0501112233',  # Реєстрація без пароля
+        '0',                                 # Повернення до головного меню
+        '2', '1', '1', '0',                  # Сповіщення та повернення в меню клієнта
+        '2', '9', '2', '0', '0',             # Статус, список замовлень, меню клієнта
+        '0',                                 # Повернення до головного меню
         '0',
     ])
-    passwords = iter(['test-password', 'test-password', 'new-client-password', 'wrong', 'test-password'])
     monkeypatch.setattr('builtins.input', lambda prompt: next(answers))
-    monkeypatch.setattr(main, 'getpass', lambda prompt: next(passwords))
 
     main.main()
 
     output = capsys.readouterr().out
     assert '1. Вхід працівника' in output
     assert '2. Вхід клієнта' in output
-    assert output.count('Неправильний ID або пароль') == 2
+    assert output.count('Клієнта не знайдено.') == 1
     assert output.count('========== КЛІЄНТ ==========') == 3
+    assert output.count('Ваші замовлення:') == 3
     assert f'1. {first.orderId} |' in output
     assert f'2. {second.orderId} |' in output
     assert 'Оберіть замовлення зі списку.' in output
@@ -103,10 +106,29 @@ def test_client_menu_requires_password_and_shows_only_own_data(studio, tmp_path,
     assert studio.storage['notifications'][1].messageText not in output
 
     restored, _ = loadData(data_file)
-    assert restored['clients'][0].verifyPassword('test-password')
-    assert restored['clients'][1].getPasswordHash() is None
-    assert restored['clients'][2].verifyPassword('new-client-password')
-    assert 'test-password' not in data_file.read_text(encoding='utf-8')
+    assert [client.firstName for client in restored['clients']] == ['Анна', 'Богдан', 'Іван']
+    saved_data = json.loads(data_file.read_text(encoding='utf-8'))
+    assert all('passwordHash' not in record for record in saved_data['clients'])
+
+
+def test_admin_can_cancel_form_and_enter_zero_stock(studio, monkeypatch, capsys):
+    answers = iter([
+        '2', 'Скасований матеріал', '1', 'шт.', '0',
+        '2', 'Новий матеріал', '0.0', 'шт.', '0.0',
+        '1', '0',
+        '0',
+    ])
+    monkeypatch.setattr('builtins.input', lambda prompt: next(answers))
+    monkeypatch.setattr(studio, 'save', lambda: None)
+
+    main.administrator_menu(studio, studio.getEmployee(3))
+
+    assert [material.name for material in studio.storage['materials']] == [
+        'Фотопапір', 'Чернила', 'Новий матеріал',
+    ]
+    material = studio.getMaterial(3)
+    assert material.getStockQuantity() == material.minStock == 0
+    assert '0. Повернутися назад' in capsys.readouterr().out
 
 
 def test_full_order_workflow(studio):

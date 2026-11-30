@@ -43,7 +43,6 @@ def serializeData(storage, materialNorms):
             "firstName": client.firstName,
             "lastName": client.lastName,
             "phone": client.phone,
-            "passwordHash": client.getPasswordHash(),
         }
         for client in storage["clients"]
     ]
@@ -242,7 +241,6 @@ def deserializeData(data):
             firstName=record["firstName"],
             lastName=record["lastName"],
             phone=record["phone"],
-            passwordHash=record.get("passwordHash"),
         )
         clients[clientId] = client
         storage["clients"].append(client)
